@@ -30,6 +30,9 @@ let sortDir = -1;
 let controller = null;
 let timer = null;
 let raceOrder = [];
+// The leaderboard shows the top RACE_TOP countries until the user asks for all of them.
+const RACE_TOP = 15;
+let raceAll = false;
 let prevRank = {};
 let moves = {};
 let moveTimer = null;
@@ -336,7 +339,11 @@ function tooltipFor(row) {
 
 function drawRace() {
   const rows = ranked();
-  $("race-box").style.height = Math.max(260, rows.length * 32 + 50) + "px";
+  const shown = raceAll ? rows.length : Math.min(rows.length, RACE_TOP);
+  $("race-box").style.height = Math.max(260, shown * 32 + 50) + "px";
+  const more = $("race-more");
+  more.hidden = rows.length <= RACE_TOP;
+  more.textContent = raceAll ? `Show top ${RACE_TOP} only` : `Show all ${formatN(rows.length)} countries`;
   if (!rows.length) {
     raceOrder = [];
     setEmpty("c-race", true);
@@ -365,6 +372,8 @@ function drawRace() {
       grid: { left: 8, right: 110, top: 6, bottom: 24, containLabel: true },
       xAxis: val({ min: 0, max: 100 }),
       yAxis: cat(raceOrder.map((iso) => byIso[iso].country_name), {
+        // With realtimeSort, a category max keeps only the best bars (ECharts' bar-race pattern).
+        ...(raceAll ? {} : { max: RACE_TOP - 1 }),
         inverse: true, animationDuration: 300, animationDurationUpdate: 300, axisLine: { show: false },
         axisLabel: { color: T.ink, fontSize: 12, formatter: (name) => {
           const row = rows.find((r) => r.country_name === name);
@@ -565,6 +574,11 @@ export async function initRankerPage() {
   bindPriorities();
   bindHome();
   bindTable();
+  $("race-more").addEventListener("click", () => {
+    raceAll = !raceAll;
+    raceOrder = [];  // forces a full redraw so the axis limit changes
+    drawRace();
+  });
   onThemeChange(() => {
     raceOrder = [];
     render();
